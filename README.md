@@ -95,6 +95,7 @@ This mirrors Fermata and Clinch:
 | `CANTINA_ORIGIN` | `https://kochwerk-web.webspeiseplan.de` | webspeiseplan instance |
 | `CANTINA_TOKEN` | the public one | Only if auto-discovery ever fails |
 | `CANTINA_CENSUS` | off | Census's ingest origin, `http://census:4901` on the NAS |
+| `DASHBOARD_URL` | off | Dashboard's apps' port, `http://dashboard:8081` on the NAS: the language and theme a device that hasn't picked starts from (the family's, or Cantina's own). Off or down: the built-in ones, as before |
 
 ## Project layout
 

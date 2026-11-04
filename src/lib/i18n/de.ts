@@ -130,7 +130,6 @@ export const de: Record<MessageKey, string> = {
   'settings.general': 'Allgemein',
   'settings.language': 'Sprache',
   'settings.theme': 'Design',
-  'settings.system': 'System',
   'settings.light': 'Hell',
   'settings.dark': 'Dunkel',
   'settings.start': 'Beim Öffnen',

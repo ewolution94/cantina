@@ -1,7 +1,8 @@
 import { EwoElement as e, css as t, define as n, reducedMotion as r } from "./base.js";
 import { lockScroll as i } from "./scroll-lock.js";
+import { lastInputWasKey as a, letGo as o, openerNow as s, returnFocus as c, trackInput as l } from "./modal-focus.js";
 //#region packages/elements/src/sheet.ts
-var a = t`
+var u = t`
   :host { display: contents; }
 
   dialog {
@@ -60,14 +61,20 @@ var a = t`
 
   @keyframes up { from { translate: 0 100%; } }
   @keyframes down { to { translate: 0 100%; } }
-  @keyframes pop { from { opacity: 0; scale: 0.96; } }
+  /* A rise, not a grow (2026-10-15): after a scale-in, Chrome kept the paint it made while scaling
+     whenever the centred dialog sat on a half pixel, and drew segmented tracks 1 px off their pills
+     until something repainted them (Stichle's settings, a DPR-1 screen). */
+  @keyframes pop { from { opacity: 0; translate: 0 10px; } }
   @keyframes unpop { to { opacity: 0; scale: 0.97; } }
   @keyframes fade { from { opacity: 0; } }
 
   /* The sheet is dragged down by the grip or the header (2026-10-07: the 22 px grip alone was hard
      to hit). The grip is 6 px taller and overlaps the header by as much, so nothing below it moves. */
   .grip { display: grid; place-items: center; height: 28px; margin-bottom: -6px; flex: none; touch-action: none; cursor: grab; }
-  .grip span { width: 44px; height: 5px; border-radius: 3px; background: var(--ewo-fill-3); }
+  /* Light mode's grip is as strong as iOS's own grabber (its tertiary label, about 30%): at the 10%
+     of --ewo-fill-3 it all but vanished on a white sheet, and on Clinch's pale team colours
+     (2026-10-19). Dark mode keeps the fill, as the token, so it stays exactly what it was. */
+  .grip span { width: 44px; height: 5px; border-radius: 3px; background: light-dark(rgb(19 19 21 / 0.3), var(--ewo-fill-3)); }
   /* A card from 720px drags nowhere, so no grip. After the rule above: placed with the other 720px
      rules it lost to it, and every desktop sheet showed a grip that did nothing (until 2026-10-07). */
   @media (min-width: 720px) { .grip { display: none; } }
@@ -111,24 +118,25 @@ var a = t`
     dialog:not(.with-footer) .body { padding-bottom: calc(env(safe-area-inset-bottom) + 76px); }
     footer { padding-bottom: calc(env(safe-area-inset-bottom) + 76px); }
   }
-`, o = class extends e {
-	static styles = [a];
+`, d = class extends e {
+	static styles = [u];
 	static observedAttributes = ["open", "label"];
 	#e;
 	#t = !1;
 	#n;
 	#r = 0;
 	#i = 0;
+	#a = null;
 	constructor() {
 		super(), this.root.innerHTML = "\n      <dialog part=\"dialog\" tabindex=\"-1\" autofocus>\n        <div class=\"grip\" part=\"grip\" aria-hidden=\"true\"><span></span></div>\n        <header part=\"header\">\n          <div class=\"heading\"><slot name=\"heading\"></slot></div>\n          <button class=\"close\" part=\"close\" type=\"button\" aria-label=\"Close\">\n            <svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 4l8 8M12 4l-8 8\"/></svg>\n          </button>\n        </header>\n        <div class=\"body\" part=\"body\"><slot></slot></div>\n        <footer part=\"footer\"><slot name=\"footer\"></slot></footer>\n      </dialog>";
 		let e = this.#e = this.root.querySelector("dialog");
 		e.addEventListener("cancel", (e) => {
-			e.preventDefault(), this.#a();
+			e.preventDefault(), this.#o();
 		}), e.addEventListener("click", (t) => {
-			t.target === e && this.#a();
+			t.target === e && this.#o();
 		}), e.addEventListener("animationend", (t) => {
-			this.#t && t.target === e && this.#s();
-		}), this.root.querySelector(".close").addEventListener("click", () => this.#a());
+			this.#t && t.target === e && this.#c();
+		}), this.root.querySelector(".close").addEventListener("click", () => this.#o());
 		let t = this.root.querySelector("footer"), n = t.querySelector("slot");
 		n.addEventListener("slotchange", () => {
 			let r = n.assignedElements().length > 0;
@@ -142,19 +150,19 @@ var a = t`
 				e.classList.contains("dragging") && (this.#i = Math.max(0, t.clientY - this.#r), e.style.setProperty("--drag", `${this.#i}px`));
 			});
 			let n = () => {
-				e.classList.contains("dragging") && (e.classList.remove("dragging"), this.#i > 90 ? this.#a() : e.style.setProperty("--drag", "0px"), this.#i = 0);
+				e.classList.contains("dragging") && (e.classList.remove("dragging"), this.#i > 90 ? this.#o() : e.style.setProperty("--drag", "0px"), this.#i = 0);
 			};
 			t.addEventListener("pointerup", n), t.addEventListener("pointercancel", n);
 		}
 	}
 	connectedCallback() {
-		this.#o();
+		l(), this.#s();
 	}
 	disconnectedCallback() {
-		this.#c();
+		this.#d();
 	}
 	attributeChangedCallback(e) {
-		e === "label" ? this.#e.setAttribute("aria-label", this.getAttribute("label") ?? "") : this.isConnected && this.#o();
+		e === "label" ? this.#e.setAttribute("aria-label", this.getAttribute("label") ?? "") : this.isConnected && this.#s();
 	}
 	get open() {
 		return this.flag("open");
@@ -168,24 +176,33 @@ var a = t`
 	close() {
 		this.open = !1;
 	}
-	#a() {
+	#o() {
 		this.emit("cancel", void 0, !0) && this.close();
 	}
-	#o() {
+	#s() {
 		let e = this.#e;
-		if (this.open && !e.open) this.#t = !1, e.classList.remove("closing"), e.style.setProperty("--drag", "0px"), e.showModal(), this.#n ??= i();
+		if (this.open && !e.open) this.#t = !1, e.classList.remove("closing"), e.style.setProperty("--drag", "0px"), l(), this.#a = s(), e.showModal(), this.#n ??= i();
 		else if (!this.open && e.open && !this.#t) {
-			if (r()) return this.#s();
-			this.#t = !0, e.classList.add("closing"), setTimeout(() => this.#t && this.#s(), 450);
+			if (r()) return this.#c();
+			this.#t = !0, e.classList.add("closing"), setTimeout(() => this.#t && this.#c(), 450);
 		}
 	}
-	#s() {
-		this.#t = !1, this.#e.classList.remove("closing"), this.#e.open && this.#e.close(), this.#c(), this.emit("close");
-	}
 	#c() {
+		this.#t = !1, this.#e.classList.remove("closing");
+		let e = !a();
+		e && this.#l(), this.#e.open && this.#e.close(), this.#u(e), this.#d(), this.emit("close");
+	}
+	#l() {
+		o(this, this.root, this.#e);
+	}
+	#u(e) {
+		let t = this.#a;
+		this.#a = null, c(t, this.#e, e);
+	}
+	#d() {
 		this.#n?.(), this.#n = void 0;
 	}
 };
-n("ewo-sheet", o);
+n("ewo-sheet", d);
 //#endregion
-export { o as EwoSheet };
+export { d as EwoSheet };

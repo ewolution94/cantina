@@ -1,5 +1,7 @@
 import { untrack } from 'svelte';
+import { readConfig } from '../../../vendor/ewo/elements/config-client.js';
 import { themeShift } from '../../../vendor/ewo/elements/theme-shift.js';
+import { languageFor } from '../defaults';
 import { settings } from '../state/settings.svelte';
 import { de } from './de';
 import { en, type MessageKey } from './en';
@@ -22,8 +24,8 @@ function detectLocale(): Locale {
 let systemLocale = $state<Locale>(detectLocale());
 addEventListener('languagechange', () => (systemLocale = detectLocale()));
 
-/** The language the user's choice asks for: theirs, or the browser's until they make one. */
-const wanted = (): Locale => (settings.language === 'system' ? systemLocale : settings.language);
+/** The language the user's choice asks for: theirs, else Dashboard's default, else the browser's. */
+const wanted = (): Locale => languageFor(settings.language, readConfig().lang, systemLocale);
 
 // The language on screen. A pick in Settings reaches it under Folio's themeShift (the page blurs for
 // a moment, like a theme change); the first run and the browser's own language changing under

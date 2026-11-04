@@ -131,7 +131,6 @@ export const en = {
   'settings.general': 'General',
   'settings.language': 'Language',
   'settings.theme': 'Theme',
-  'settings.system': 'System',
   'settings.light': 'Light',
   'settings.dark': 'Dark',
   'settings.start': 'Open on',
