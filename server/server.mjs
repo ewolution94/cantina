@@ -12,7 +12,7 @@
 //   CANTINA_CACHE        file that keeps the last good menu across restarts (default <project>/data/menu.json)
 //   CANTINA_TTL          minutes a fetched menu counts as fresh (default 15)
 //   CANTINA_CENSUS       Census's ingest origin for visit counts, e.g. http://census:4901 (default: off)
-//   DASHBOARD_URL        Dashboard's apps' port for the family's defaults, e.g. http://dashboard:8081
+//   DASHBOARD_URL        Dashboard's apps' port for the family's defaults and feedback, e.g. http://dashboard:8081
 //                        (default: off, so the built-in ones: today's)
 
 import http from 'node:http';
@@ -23,6 +23,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { createApi } from './kochwerk.mjs';
 import { createCensus } from './census.mjs';
+import { createFeedback } from './feedback.mjs';
 import { createConfig } from '../vendor/ewo/elements/config-server.js';
 
 const portFlag = process.argv.indexOf('--port');
@@ -76,6 +77,8 @@ const api = createApi({
   ttl: Number(process.env.CANTINA_TTL ?? 15) * 60_000,
 });
 const census = createCensus({ target: process.env.CANTINA_CENSUS, site: 'cantina' });
+// The feedback button's script and its reports, relayed to Dashboard (server/feedback.mjs).
+const feedback = createFeedback({ target: process.env.DASHBOARD_URL ?? '', site: 'cantina' });
 const compressed = new Map();
 
 // Dashboard's values for this app (the language and theme a device that hasn't picked starts
@@ -175,6 +178,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (await census(req, res)) return;
+    if (await feedback(req, res)) return;
     await api(req, res, async () => {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.writeHead(405).end();

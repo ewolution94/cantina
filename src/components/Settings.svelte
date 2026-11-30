@@ -112,6 +112,11 @@
       {#if app.doc}<p class="meta tabular">{t('app.updated', { time: formatClock(app.doc.fetchedAt) })}</p>{/if}
       {#if finePointer}<p class="meta">{t('settings.shortcuts')}</p>{/if}
     </section>
+
+    <!-- Bugs and ideas, to Dashboard; shows nothing until /_f.js has defined it. -->
+    <section class="feedback">
+      <ewo-feedback></ewo-feedback>
+    </section>
   </div>
 </Sheet>
 
@@ -261,6 +266,10 @@
     background: var(--invert);
     border-color: transparent;
     color: var(--invert-ink);
+  }
+
+  .feedback:has(ewo-feedback:not(:defined)) {
+    display: none;
   }
 
   .wide {
