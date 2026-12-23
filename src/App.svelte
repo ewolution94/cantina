@@ -1,7 +1,7 @@
 <script lang="ts">
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import { formatDay, t } from './lib/i18n/index.svelte';
-  import { app, defaultDate, isOverview, load, OVERVIEW, setDate, setOutlet, stepDay, tabsKept } from './lib/state/app.svelte';
+  import { app, goToday, isOverview, load, OVERVIEW, setOutlet, stepDay, tabsKept } from './lib/state/app.svelte';
   import { toggleTheme } from './lib/state/theme.svelte';
   import DayStrip from './components/DayStrip.svelte';
   import DishSheet from './components/DishSheet.svelte';
@@ -47,7 +47,7 @@
       const id = tabsKept().filter((tab) => tab !== OVERVIEW)[Number(event.key) - 1];
       if (id != null) setOutlet(id);
     } else if (event.key === 't') {
-      setDate(defaultDate(app.doc));
+      goToday();
     } else if (event.key === 'f') {
       app.settings = 'filters';
     } else if (event.key === ',') {

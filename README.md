@@ -106,6 +106,7 @@ server/server.mjs         static files + API + security headers, no dependencies
 server/census.mjs         forwards /_e.js and /_e to Census (visit counts)
 src/lib/state/            app state + URL, settings (filters, favourites, tabs, start outlet), theme, toasts
 src/lib/tabs.ts           the bar's order and hidden tabs (no Svelte; tested)
+src/lib/day.ts            the day on screen: following today, or picked (no Svelte; tested)
 src/lib/data/             document types, labels (allergens, diets), the filter, dish occurrences
 src/components/           UI; Favorites, Palette and DishSheet are sheets (Sheet.svelte), Settings is Folio's <ewo-sheet>
 src/lib/halftone.ts       outlet photos as halftone dots (canvas)

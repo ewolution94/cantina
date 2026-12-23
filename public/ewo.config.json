@@ -7,6 +7,12 @@
   },
   "notices": [
     {
+      "note": "Cantina moves on to today's menu by itself, instead of staying on last Friday's.",
+      "title": { "en": "Always today's menu", "de": "Immer das Menü von heute" },
+      "body": { "de": "Öffnest du Cantina am Montag, springt der Speiseplan von selbst auf heute, statt beim Freitag zu bleiben." },
+      "href": "/"
+    },
+    {
       "note": "Drag your tabs into any order you like and hide the ones you don't need, in Settings.",
       "title": { "en": "Your tabs, your order", "de": "Deine Reiter, deine Reihenfolge" },
       "body": { "de": "In den Einstellungen sortierst du die Standorte, wie du magst, und blendest aus, was du nicht brauchst." },

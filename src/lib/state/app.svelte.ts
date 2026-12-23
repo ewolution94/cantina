@@ -3,6 +3,7 @@
 // shared or bookmarked, and the back button closes an open dish.
 
 import type { Assortment, MenuDoc, Outlet, Section } from '../data/types';
+import { dayToShow, moveDay } from '../day';
 import { keptTabs, orderTabs, startTab, visibleTabs } from '../tabs';
 import { addDays, berlinNow, weekday, type Now } from '../time';
 import { settings } from './settings.svelte';
@@ -31,6 +32,8 @@ export const app = $state({
   loadedAt: 0,
   outletId: null as number | null,
   date: '',
+  /** Somebody picked that day (a tap, a dated link); otherwise the menu follows today (lib/day.ts). */
+  picked: false,
   dishId: null as number | null,
   palette: false,
   /** Settings open, and at which section. */
@@ -87,7 +90,11 @@ function adopt(doc: MenuDoc) {
   if (first) {
     fromUrl();
     loadCensus();
-  } else if (app.outletId !== OVERVIEW && !doc.outlets.some((o) => o.id === app.outletId)) app.outletId = defaultOutlet();
+    return;
+  }
+  if (app.outletId !== OVERVIEW && !doc.outlets.some((o) => o.id === app.outletId)) app.outletId = defaultOutlet();
+  // The saved copy may have ended last Friday: with the fresh menu, on to today.
+  showDay(app.date, app.picked);
 }
 
 addEventListener('visibilitychange', () => {
@@ -103,7 +110,7 @@ function tick() {
   const previous = app.now.date;
   app.now = berlinNow();
   // Past midnight with "today" on screen: follow the day over.
-  if (app.now.date !== previous && app.date === previous) setDate(defaultDate(app.doc));
+  if (app.doc && app.now.date !== previous) showDay(app.date, app.picked);
 }
 setInterval(tick, 30_000);
 
@@ -136,14 +143,8 @@ export function defaultOutlet(): number | null {
   return startTab(settings.startOutlet === 'last' ? settings.outlet : settings.startOutlet, tabOrder(), settings.hiddenTabs, OVERVIEW);
 }
 
-/** Today on a weekday; the coming Monday at the weekend. */
-export function defaultDate(doc: MenuDoc | null): string {
-  const today = app.now.date;
-  const wd = weekday(today);
-  const date = wd > 4 ? addDays(today, 7 - wd) : today;
-  if (doc?.days.length && date > doc.days.at(-1)!) return doc.days.at(-1)!;
-  return date;
-}
+/** Today on a weekday, the coming Monday at the weekend; the menu's last day if it ends before that. */
+export const defaultDate = (doc: MenuDoc | null): string => dayToShow(app.now.date, doc?.days);
 
 /** Every weekday from the Monday of the first week with data to the Friday of the last. */
 export function dayList(doc: MenuDoc | null): string[] {
@@ -178,11 +179,18 @@ export function setOutlet(id: number) {
   toUrl();
 }
 
-export function setDate(date: string) {
-  if (date === app.date) return;
-  app.date = date;
+function showDay(date: string, picked: boolean) {
+  const next = moveDay({ date, picked }, app.now.date, app.doc?.days);
+  app.date = next.date;
+  app.picked = next.picked;
   toUrl();
 }
+
+/** A day somebody picked: it stays, unless it's today, which the menu follows. */
+export const setDate = (date: string) => showDay(date, true);
+
+/** Back to today, and following it. */
+export const goToday = () => showDay('', false);
 
 export function stepDay(delta: number) {
   const days = dayList(app.doc);
@@ -201,18 +209,18 @@ function fromUrl() {
   const [slug, date] = location.pathname.split('/').filter(Boolean);
   const fromSlug = slug === OVERVIEW_SLUG ? OVERVIEW : doc.outlets.find((o) => outletSlug(o) === slug)?.id;
   app.outletId = fromSlug ?? defaultOutlet();
-  app.date = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : defaultDate(doc);
+  const dated = !!date && /^\d{4}-\d{2}-\d{2}$/.test(date);
   const dish = Number(new URLSearchParams(location.search).get('dish'));
   app.dishId = dish > 0 ? dish : null;
   pushedDish = false;
-  toUrl(true);
+  showDay(dated ? date : '', dated);
 }
 
 function path(): string {
   const current = outlet();
   const slug = isOverview() ? OVERVIEW_SLUG : current ? outletSlug(current) : null;
   if (!slug) return '/';
-  const date = app.date === defaultDate(app.doc) ? '' : `/${app.date}`;
+  const date = app.picked ? `/${app.date}` : '';
   return `/${slug}${date}${app.dishId ? `?dish=${app.dishId}` : ''}`;
 }
 

@@ -10,7 +10,7 @@
   import Settings2 from '@lucide/svelte/icons/settings-2';
   import { formatPrice, formatShortDate, l, locale, setLocale, t, weekdayShort } from '../lib/i18n/index.svelte';
   import type { Dish, Section } from '../lib/data/types';
-  import { app, defaultDate, dayList, openDish, outletsInOrder, OVERVIEW, setDate, setOutlet, shortName } from '../lib/state/app.svelte';
+  import { app, defaultDate, dayList, goToday, openDish, outletsInOrder, OVERVIEW, setDate, setOutlet, shortName } from '../lib/state/app.svelte';
   import { favoriteKey, settings } from '../lib/state/settings.svelte';
   import { toggleTheme } from '../lib/state/theme.svelte';
   import { addDays } from '../lib/time';
@@ -105,7 +105,7 @@
     const days = dayList(doc);
     const tomorrow = days.find((d) => d > today);
     const out: Item[] = [
-      { kind: 'action', id: 'today', label: t('common.today'), sub: weekdayShort(today) + ' ' + formatShortDate(today), icon: CalendarDays, run: () => setDate(today) },
+      { kind: 'action', id: 'today', label: t('common.today'), sub: weekdayShort(today) + ' ' + formatShortDate(today), icon: CalendarDays, run: goToday },
     ];
     if (tomorrow) out.push({ kind: 'action', id: 'tomorrow', label: tomorrow === addDays(today, 1) ? t('common.tomorrow') : weekdayShort(tomorrow), sub: formatShortDate(tomorrow), icon: CalendarDays, run: () => setDate(tomorrow) });
     out.push({ kind: 'action', id: 'outlet-overview', label: t('overview.tab'), sub: t('overview.label'), icon: MapPin, run: () => setOutlet(OVERVIEW) });

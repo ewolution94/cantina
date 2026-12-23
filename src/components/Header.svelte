@@ -3,7 +3,7 @@
   import Search from '@lucide/svelte/icons/search';
   import { t } from '../lib/i18n/index.svelte';
   import { upcomingFavorites } from '../lib/data/occurrences';
-  import { app, defaultDate, setDate } from '../lib/state/app.svelte';
+  import { app, goToday } from '../lib/state/app.svelte';
   import { settings } from '../lib/state/settings.svelte';
   import '../../vendor/ewo/elements/settings-button.js';
   import Logo from './Logo.svelte';
@@ -29,7 +29,7 @@
       aria-label={t('app.home')}
       onclick={(event) => {
         event.preventDefault();
-        setDate(defaultDate(app.doc));
+        goToday();
         scrollTo({ top: 0, behavior: 'smooth' });
       }}
     >
