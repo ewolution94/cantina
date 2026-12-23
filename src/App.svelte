@@ -1,7 +1,7 @@
 <script lang="ts">
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import { formatDay, t } from './lib/i18n/index.svelte';
-  import { app, defaultDate, isOverview, load, OVERVIEW, setDate, setOutlet, stepDay } from './lib/state/app.svelte';
+  import { app, defaultDate, isOverview, load, OVERVIEW, setDate, setOutlet, stepDay, tabsKept } from './lib/state/app.svelte';
   import { toggleTheme } from './lib/state/theme.svelte';
   import DayStrip from './components/DayStrip.svelte';
   import DishSheet from './components/DishSheet.svelte';
@@ -33,7 +33,8 @@
       return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return;
-    if (document.querySelector('dialog[open]')) return;
+    // Folio's sheet (Settings) keeps its <dialog> in its shadow root.
+    if (document.querySelector('dialog[open], ewo-sheet[open]')) return;
     if (event.key === '/') {
       event.preventDefault();
       app.palette = true;
@@ -43,8 +44,8 @@
     } else if (event.key === '0') {
       setOutlet(OVERVIEW);
     } else if (/^[1-9]$/.test(event.key)) {
-      const outlet = app.doc?.outlets[Number(event.key) - 1];
-      if (outlet) setOutlet(outlet.id);
+      const id = tabsKept().filter((tab) => tab !== OVERVIEW)[Number(event.key) - 1];
+      if (id != null) setOutlet(id);
     } else if (event.key === 't') {
       setDate(defaultDate(app.doc));
     } else if (event.key === 'f') {

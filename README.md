@@ -12,12 +12,13 @@ The Kochwerk canteen menu (OTTO, Hamburg) as a fast, installable web app. It sho
 - **Filters:** vegetarian and vegan sit right above the menu. No pork, allergens to avoid, and hide instead of dim live in Settings, where the menu's Filter button opens them. Dishes that don't fit are dimmed, with the reason shown ("Contains milk"), and the top of the menu says how many.
 - **Search (⌘K or `/`):** searches every dish at every outlet across both weeks. It also lists your favourites that are coming up.
 - **Favourites:** a saved dish is marked whenever it's back on the menu. The heart in the header lists every favourite with its next day and outlet, and gets a dot when one is on today. Optionally, the menu points out a favourite that's on at another outlet the same day.
-- **Settings (⌘,):** the simplified view, language, theme, where to open (the last outlet or Overview visited by default, as in Clinch), the filters, and the favourites hint.
+- **Settings (⌘,):** in sections, on Folio's `<ewo-settings-sections>`: a list with a page each on a phone, tabs down the side of a card on a computer. General (language, theme, the simplified view), Tabs, Filters, Favourites, and the keyboard shortcuts where there's a keyboard.
+- **Your tabs (Settings → Tabs):** drag the Overview and the outlets into your own order and turn off the ones you never visit, as in Clinch. A hidden outlet's links still open it, with its tab back while you're there, and the Overview still lists it. An outlet Kochwerk adds later shows up for everybody. The same page sets where Cantina opens: the last tab visited (the default) or a fixed one.
 - **Shareable links:** `/elbe/2026-10-01?dish=248749` opens exactly that dish. The back button closes an open dish.
 - **English and German:** the app follows the browser's language until you pick one in Settings. Light and dark follow the system the same way. Prices read "5,80€" / "5.80€", with the euro sign after the amount in both languages.
 - **Installs to a home screen:** it opens instantly and shows the last menu it saw when there's no signal.
 
-Keyboard: `←`/`→` change the day, `0` opens the Overview, `1`–`5` pick an outlet, `t` jumps to today, `f` opens the filters, `,` or `⌘,` opens Settings, `d` switches the theme, and `⌘K` or `/` opens search.
+Keyboard: `←`/`→` change the day, `0` opens the Overview, `1`–`5` pick an outlet (in your order, without the hidden ones), `t` jumps to today, `f` opens the filters, `,` or `⌘,` opens Settings, `d` switches the theme, and `⌘K` or `/` opens search.
 
 ## How it works
 
@@ -103,9 +104,10 @@ This mirrors Fermata and Clinch:
 server/kochwerk.mjs       upstream client, normalize(), cache, /api/menu + /img/ proxy
 server/server.mjs         static files + API + security headers, no dependencies
 server/census.mjs         forwards /_e.js and /_e to Census (visit counts)
-src/lib/state/            app state + URL, settings (filters, favourites, start outlet), theme, toasts
+src/lib/state/            app state + URL, settings (filters, favourites, tabs, start outlet), theme, toasts
+src/lib/tabs.ts           the bar's order and hidden tabs (no Svelte; tested)
 src/lib/data/             document types, labels (allergens, diets), the filter, dish occurrences
-src/components/           UI; Settings, Favorites, Palette and DishSheet are sheets (Sheet.svelte)
+src/components/           UI; Favorites, Palette and DishSheet are sheets (Sheet.svelte), Settings is Folio's <ewo-sheet>
 src/lib/halftone.ts       outlet photos as halftone dots (canvas)
 src/lib/plate.ts          generated dot plates for dishes without a photo
 src/lib/time.ts           Hamburg clock, opening status, ISO weeks

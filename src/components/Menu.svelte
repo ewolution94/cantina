@@ -8,7 +8,7 @@
   import { formatDay, l, t, tn, weekdayLong } from '../lib/i18n/index.svelte';
   import { fit } from '../lib/data/labels';
   import type { Dish, Section } from '../lib/data/types';
-  import { app, assortmentsFor, dayList, isOverview, openDish, outlet, sectionsFor, setDate, setOutlet, shortName, stepDay } from '../lib/state/app.svelte';
+  import { app, assortmentsFor, dayList, isOverview, openDish, outlet, outletsInOrder, sectionsFor, setDate, setOutlet, shortName, stepDay, tabOrder } from '../lib/state/app.svelte';
   import { favoriteKey, settings } from '../lib/state/settings.svelte';
   import DishRow from './DishRow.svelte';
   import Overview from './Overview.svelte';
@@ -24,10 +24,9 @@
   let lastDate = '';
   let lastOutlet = -1;
   $effect.pre(() => {
-    const outlets = app.doc?.outlets ?? [];
-    // The Overview pill sits left of every outlet (index -1).
-    const outletIndex = outlets.findIndex((o) => o.id === app.outletId);
-    const lastIndex = outlets.findIndex((o) => o.id === lastOutlet);
+    const order = tabOrder();
+    const outletIndex = order.indexOf(app.outletId ?? -1);
+    const lastIndex = order.indexOf(lastOutlet);
     if (lastDate && app.date !== lastDate) direction = app.date > lastDate ? 1 : -1;
     else if (lastOutlet !== -1 && app.outletId !== lastOutlet) direction = outletIndex > lastIndex ? 1 : -1;
     lastDate = app.date;
@@ -43,7 +42,7 @@
   const offsets = $derived(shown.reduce<number[]>((acc, s, i) => [...acc, i ? acc[i - 1] + shown[i - 1].dishes.length : 0], []));
 
   /** Other outlets with a menu on this day, and this outlet's next day with one: somewhere to go from an empty day. */
-  const elsewhere = $derived(sections.length ? [] : (app.doc?.outlets ?? []).filter((o) => o.id !== app.outletId && sectionsFor(o.id, app.date).length));
+  const elsewhere = $derived(sections.length ? [] : outletsInOrder().filter((o) => o.id !== app.outletId && sectionsFor(o.id, app.date).length));
   const nextDay = $derived(sections.length ? null : (dayList(app.doc).find((d) => d > app.date && sectionsFor(app.outletId, d).length) ?? null));
 
   /**

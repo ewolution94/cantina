@@ -1,5 +1,7 @@
 export { EwoSegmented, type SegmentedOption } from './segmented';
 export { EwoSwitch } from './switch';
+export { EwoChoice, type ChoiceOption } from './choice';
+export { tapChoice, choiceFull } from './choice-math';
 export { EwoButton } from './button';
 export { EwoField } from './field';
 export { EwoTable } from './table';
@@ -8,6 +10,8 @@ export { moveItem } from './reorder-math';
 export { EwoTileGrid } from './tile-grid';
 export { arrange as arrangeTiles, compact as compactTiles, firstFree as firstFreeTile, pack as packTiles, hasGaps as tilesHaveGaps, type Rect as TileRect, type Tiles } from './tile-grid-math';
 export { EwoSlider } from './slider';
+export { EwoColourPicker, type ColourSwatch } from './colour-picker';
+export { parseHex, hsvToHex, type Hsv } from './colour-picker-math';
 export { snap, valueAt, fractionOf, scaleOf, type Scale as SliderScale } from './slider-scale';
 export { EwoBadge } from './badge';
 export { EwoEmpty } from './empty';
@@ -26,6 +30,7 @@ export { pressFeedback, holdPress, releasePress, type PressPreset } from './pres
 export { track, configureWaiting, isRetryable, WaitTimeout, type WaitOptions } from './waiting';
 export { EwoConnection, type ConnectionState } from './connection';
 export { EwoSettingsButton } from './settings-button';
+export { EwoSettingsSections } from './settings-sections';
 export { EwoSettingsBasics, type LanguageChoice, type ThemeChoice as SettingsThemeChoice } from './settings-basics';
 export { EwoEmblem } from './emblem';
 export { EwoEmblemMaker } from './emblem-maker';

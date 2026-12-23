@@ -2,15 +2,16 @@
   import { formatPrice, l, t, tn } from '../lib/i18n/index.svelte';
   import { fit } from '../lib/data/labels';
   import type { Dish } from '../lib/data/types';
-  import { app, openDish, sectionsFor, setOutlet } from '../lib/state/app.svelte';
+  import { app, openDish, outletsInOrder, sectionsFor, setOutlet } from '../lib/state/app.svelte';
   import { settings } from '../lib/state/settings.svelte';
 
   // Every outlet's menu for the day in one list: the outlet, each dish, its price. Nothing else;
   // the full outlet tab is one tap away. Filters still apply, so "what's vegan anywhere today"
-  // is the diet switch plus this page.
+  // is the diet switch plus this page. In the order set in Settings, but every one of them: an outlet
+  // whose tab was put away because this page is enough mustn't vanish from here too.
 
   const outlets = $derived(
-    (app.doc?.outlets ?? []).map((outlet) => {
+    outletsInOrder().map((outlet) => {
       const dishes = sectionsFor(outlet.id, app.date).flatMap((section) => section.dishes);
       return { outlet, dishes: settings.hide ? dishes.filter((d) => fit(d, app.doc).ok) : dishes, total: dishes.length };
     }),

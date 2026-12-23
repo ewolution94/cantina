@@ -5,5 +5,18 @@
     "lang": { "family": true },
     "theme": { "family": true }
   },
-  "notices": []
+  "notices": [
+    {
+      "note": "Drag your tabs into any order you like and hide the ones you don't need, in Settings.",
+      "title": { "en": "Your tabs, your order", "de": "Deine Reiter, deine Reihenfolge" },
+      "body": { "de": "In den Einstellungen sortierst du die Standorte, wie du magst, und blendest aus, was du nicht brauchst." },
+      "href": "/"
+    },
+    {
+      "note": "Settings come in sections, so everything is quicker to find.",
+      "title": { "en": "Tidier settings", "de": "Aufgeräumte Einstellungen" },
+      "body": { "de": "Die Einstellungen sind jetzt in Bereiche geteilt, so findest du alles schneller." },
+      "href": "/"
+    }
+  ]
 }

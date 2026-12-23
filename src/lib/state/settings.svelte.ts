@@ -12,6 +12,10 @@ type Settings = {
   outlet: number | null;
   /** Where the app opens: the last outlet looked at, or always the same one (an outlet id; 0 is the Overview). */
   startOutlet: 'last' | number;
+  /** The bar's order, as outlet ids (0 is the Overview); empty is the usual one. Read it through tabOrder(). */
+  tabOrder: number[];
+  /** The tabs put away; everything else is in the bar (lib/tabs.ts). */
+  hiddenTabs: number[];
   /** The simplified view: dishes as name and price, without dish photos, nutrition or CO₂. */
   simple: boolean;
   diet: DietFilter;
@@ -35,6 +39,8 @@ const DEFAULTS: Settings = {
   language: 'system',
   outlet: null,
   startOutlet: 'last',
+  tabOrder: [],
+  hiddenTabs: [],
   simple: false,
   diet: 'all',
   noPork: false,

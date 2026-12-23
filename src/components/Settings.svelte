@@ -1,166 +1,325 @@
+<!--
+  Settings in sections, a page each, as in Fundus and Prospekt (Folio's <ewo-sheet> and
+  <ewo-settings-sections>): on a phone the sheet opens on the list of sections, each with its values in
+  short, and a tap opens its page; from 720 px they are vertical tabs beside the chosen one.
+-->
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { untrack } from 'svelte';
   import Check from '@lucide/svelte/icons/check';
   import Heart from '@lucide/svelte/icons/heart';
-  import X from '@lucide/svelte/icons/x';
-  import { formatClock, t } from '../lib/i18n/index.svelte';
+  import { formatClock, locale, t, tn } from '../lib/i18n/index.svelte';
   import { MAIN_ALLERGENS, allergenName } from '../lib/data/labels';
-  import { app, shortName } from '../lib/state/app.svelte';
-  import { resetFilters, settings } from '../lib/state/settings.svelte';
+  import { startTab } from '../lib/tabs';
+  import { app, OVERVIEW, shortName, tabOrder, tabsKept } from '../lib/state/app.svelte';
+  import { filtersActive, resetFilters, settings } from '../lib/state/settings.svelte';
+  import '../../vendor/ewo/elements/reorder.js';
   import '../../vendor/ewo/elements/settings-basics.js';
-  import Sheet from './Sheet.svelte';
+  import '../../vendor/ewo/elements/settings-sections.js';
+  import '../../vendor/ewo/elements/sheet.js';
   import Toggle from './Toggle.svelte';
 
-  let filtersSection: HTMLElement | undefined = $state();
+  /** Someone with a mouse has a keyboard too; a phone has no use for the shortcuts. */
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-  // Opened from the menu's filter button: land on the filters, not at the top.
+  // From 720 px Folio's sheet is a card with a footer; below that, what's in the footer goes under the list.
+  const cardQuery = matchMedia('(min-width: 720px)');
+  let card = $state(cardQuery.matches);
   $effect(() => {
-    if (app.settings === 'filters') void tick().then(() => filtersSection?.scrollIntoView({ block: 'start' }));
+    const change = (event: MediaQueryListEvent) => (card = event.matches);
+    cardQuery.addEventListener('change', change);
+    return () => cardQuery.removeEventListener('change', change);
   });
+
+  // The content stays until the sheet's `close`, which comes after its exit animation.
+  let shown = $state(false);
+  /** The section it opens on: the filters from the menu's button, else none (the list; General in a card). */
+  let start = $state('');
+  $effect(() => {
+    const open = app.settings;
+    if (!open) return;
+    untrack(() => {
+      start = open === 'filters' ? 'filters' : '';
+      shown = true;
+    });
+  });
+
+  const close = () => (app.settings = false);
+  // Only this sheet's own events: the feedback form opens a sheet of its own inside it.
+  const own = (event: Event) => event.target === event.currentTarget;
+
+  const order = $derived(tabOrder());
+  const kept = $derived(tabsKept());
+  const tabName = (id: number) => (id === OVERVIEW ? t('overview.tab') : shortName(app.doc?.outlets.find((o) => o.id === id)?.name ?? ''));
+  const showTab = (id: number, on: boolean) => {
+    const rest = settings.hiddenTabs.filter((tab) => tab !== id);
+    settings.hiddenTabs = on ? rest : [...rest, id];
+  };
+  const startValue = $derived(settings.startOutlet === 'last' ? 'last' : String(startTab(settings.startOutlet, order, settings.hiddenTabs, OVERVIEW)));
 
   function toggleAllergen(code: string) {
     settings.avoid = settings.avoid.includes(code) ? settings.avoid.filter((c) => c !== code) : [...settings.avoid, code];
   }
 
-  const startValue = $derived(settings.startOutlet === 'last' ? 'last' : String(settings.startOutlet));
+  // Each section's values in short, for the phone's list.
+  const summary = $derived({
+    general: [locale() === 'de' ? 'Deutsch' : 'English', t(`settings.${settings.theme}`), ...(settings.simple ? [t('settings.sum.simple')] : [])].join(' · '),
+    tabs: kept.length === order.length ? t('settings.sum.allTabs', { n: order.length }) : t('settings.sum.tabs', { n: kept.length, of: order.length }),
+    filters: [...(settings.noPork ? [t('filter.noPork')] : []), ...(settings.avoid.length ? [tn('settings.sum.allergens', settings.avoid.length)] : [])].join(' · ') || t('settings.sum.none'),
+    favorites: settings.favorites.length ? String(settings.favorites.length) : t('settings.sum.none'),
+  });
+
+  const outletKeys = $derived(Math.min(9, kept.filter((id) => id !== OVERVIEW).length));
+  const keys = $derived([
+    { keys: ['←', '→'], label: t('settings.key.day') },
+    { keys: ['t'], label: t('common.today') },
+    { keys: ['0'], label: t('overview.tab') },
+    ...(outletKeys ? [{ keys: [outletKeys > 1 ? `1–${outletKeys}` : '1'], label: t('settings.key.outlets') }] : []),
+    { keys: ['/', '⌘K'], label: t('common.search') },
+    { keys: ['f'], label: t('settings.filters') },
+    { keys: [','], label: t('settings.title') },
+    { keys: ['d'], label: t('settings.key.theme') },
+  ]);
 </script>
 
-<Sheet open={app.settings !== false} onclose={() => (app.settings = false)} label={t('settings.title')}>
-  <div class="settings">
-    <header>
-      <h2>{t('settings.title')}</h2>
-      <button class="icon-btn" onclick={() => (app.settings = false)} aria-label={t('common.close')}><X size={18} /></button>
-    </header>
+{#snippet source()}
+  <p class="source">{t('settings.aboutText')}{#if app.doc}{` ${t('app.updated', { time: formatClock(app.doc.fetchedAt) })}.`}{/if}</p>
+{/snippet}
 
-    <section>
-      <h3 class="label">{t('settings.general')}</h3>
-      <!-- Language and Theme: the same rows, options and order in every app (Folio). -->
-      <ewo-settings-basics
-        language={settings.language}
-        theme={settings.theme}
-        onlanguage-change={(event) => (settings.language = event.detail.value)}
-        ontheme-change={(event) => (settings.theme = event.detail.value)}
-      ></ewo-settings-basics>
-      <Toggle bind:checked={settings.simple} label={t('settings.simple')} hint={t('settings.simpleHint')} />
-      <label class="row">
-        <span class="text">
-          <span class="name">{t('settings.start')}</span>
-          <span class="hint">{t('settings.startHint')}</span>
-        </span>
-        <select
-          class="field"
-          value={startValue}
-          onchange={(event) => {
-            const value = (event.currentTarget as HTMLSelectElement).value;
-            settings.startOutlet = value === 'last' ? 'last' : Number(value);
+<ewo-sheet class="settings" wide open={app.settings !== false} label={t('settings.title')} oncancel={(event) => own(event) && close()} onclose={(event) => own(event) && ((shown = false), close())}>
+  <span slot="heading" class="heading">{t('settings.title')}</span>
+
+  {#if shown}
+    <ewo-settings-sections section={start}>
+      <section data-section="general" data-name={t('settings.general')} data-summary={summary.general}>
+        <!-- Language and Theme: the same rows, options and order in every app (Folio). -->
+        <ewo-settings-basics
+          language={settings.language}
+          theme={settings.theme}
+          onlanguage-change={(event) => (settings.language = event.detail.value)}
+          ontheme-change={(event) => (settings.theme = event.detail.value)}
+        ></ewo-settings-basics>
+        <Toggle bind:checked={settings.simple} label={t('settings.simple')} hint={t('settings.simpleHint')} />
+      </section>
+
+      {#if order.length > 1}
+        <section data-section="tabs" data-name={t('settings.tabs')} data-summary={summary.tabs}>
+          <p class="hint">{t('settings.tabsHint')}</p>
+          <ewo-reorder
+            class="tabs"
+            label={t('settings.tabs')}
+            onchange={(event) => {
+              // The switches in the rows send a `change` of their own through here.
+              if (own(event)) settings.tabOrder = event.detail.order.map(Number);
+            }}
+          >
+            {#each order as id (id)}
+              {@const on = kept.includes(id)}
+              <div class="tab" class:off={!on} data-key={id} data-label={tabName(id)}>
+                <span class="name">{tabName(id)}</span>
+                <!-- The bar keeps at least one. -->
+                <ewo-switch aria-label={tabName(id)} checked={on} disabled={on && kept.length === 1} onchange={(event) => showTab(id, event.detail.checked)}></ewo-switch>
+              </div>
+            {/each}
+          </ewo-reorder>
+          <label class="row">
+            <span class="text">
+              <span class="name">{t('settings.start')}</span>
+              <span class="hint">{t('settings.startHint')}</span>
+            </span>
+            <select
+              class="field"
+              value={startValue}
+              onchange={(event) => {
+                const value = event.currentTarget.value;
+                settings.startOutlet = value === 'last' ? 'last' : Number(value);
+              }}
+            >
+              <option value="last">{t('settings.startLast')}</option>
+              {#each kept as id (id)}
+                <option value={String(id)}>{tabName(id)}</option>
+              {/each}
+            </select>
+          </label>
+        </section>
+      {/if}
+
+      <section data-section="filters" data-name={t('settings.filters')} data-summary={summary.filters}>
+        <Toggle bind:checked={settings.noPork} label={t('filter.noPork')} hint={t('settings.noPorkHint')} />
+        <Toggle bind:checked={settings.hide} label={t('filter.hideMode')} hint={t('settings.hideHint')} />
+        <div class="stack">
+          <span class="text">
+            <span class="name">{t('filter.allergens')}</span>
+            <span class="hint">{t('filter.avoidHint')}</span>
+          </span>
+          <div class="grid" role="group" aria-label={t('filter.avoid')}>
+            {#each MAIN_ALLERGENS as code (code)}
+              {@const on = settings.avoid.includes(code)}
+              <button class="opt" class:on aria-pressed={on} onclick={() => toggleAllergen(code)}>
+                <span class="code tabular">{code}</span>
+                <span class="opt-name">{allergenName(code, app.doc)}</span>
+                <span class="tick" aria-hidden="true"><Check size={13} strokeWidth={2.6} /></span>
+              </button>
+            {/each}
+          </div>
+        </div>
+        <button class="btn btn-soft wide" disabled={!filtersActive() && settings.diet === 'all'} onclick={resetFilters}>{t('settings.resetFilters')}</button>
+      </section>
+
+      <section data-section="favorites" data-name={t('settings.favorites')} data-summary={summary.favorites}>
+        <Toggle bind:checked={settings.favoriteHint} label={t('settings.favoriteHint')} hint={t('settings.favoriteHintHint')} />
+        <button
+          class="btn btn-soft wide"
+          onclick={() => {
+            close();
+            app.favorites = true;
           }}
         >
-          <option value="last">{t('settings.startLast')}</option>
-          <option value="0">{t('overview.tab')}</option>
-          {#each app.doc?.outlets ?? [] as outlet (outlet.id)}
-            <option value={String(outlet.id)}>{shortName(outlet.name)}</option>
-          {/each}
-        </select>
-      </label>
-    </section>
+          <Heart size={15} />
+          {t('settings.showFavorites')}
+          {#if settings.favorites.length}<span class="count tabular">{settings.favorites.length}</span>{/if}
+        </button>
+      </section>
 
-    <section bind:this={filtersSection}>
-      <div class="head">
-        <h3 class="label">{t('settings.filters')}</h3>
-        <button class="reset" onclick={resetFilters}>{t('filter.reset')}</button>
-      </div>
-      <Toggle bind:checked={settings.noPork} label={t('filter.noPork')} hint={t('settings.noPorkHint')} />
-      <div class="stack">
-        <span class="text">
-          <span class="name">{t('filter.allergens')}</span>
-          <span class="hint">{t('filter.avoidHint')}</span>
-        </span>
-        <div class="grid" role="group" aria-label={t('filter.avoid')}>
-          {#each MAIN_ALLERGENS as code (code)}
-            {@const on = settings.avoid.includes(code)}
-            <button class="opt" class:on aria-pressed={on} onclick={() => toggleAllergen(code)}>
-              <span class="code tabular">{code}</span>
-              <span class="opt-name">{allergenName(code, app.doc)}</span>
-              <span class="tick" aria-hidden="true"><Check size={13} strokeWidth={2.6} /></span>
-            </button>
-          {/each}
+      {#if finePointer}
+        <section data-section="keys" data-name={t('settings.keys')} data-summary="/ · , · Esc">
+          <dl class="keys">
+            {#each keys as { keys: caps, label } (label)}
+              <div>
+                <dt>{label}</dt>
+                <dd>{#each caps as cap (cap)}<kbd class="kbd">{cap}</kbd>{/each}</dd>
+              </div>
+            {/each}
+          </dl>
+        </section>
+      {/if}
+
+      <!-- Bugs and ideas, to Dashboard; shows nothing until /_f has defined it. One in the page at a
+           time: here on a phone, in the footer in a card. -->
+      {#if !card}
+        <div slot="below">
+          <div class="feedback below"><ewo-feedback></ewo-feedback></div>
+          {@render source()}
         </div>
-      </div>
-      <Toggle bind:checked={settings.hide} label={t('filter.hideMode')} hint={t('settings.hideHint')} />
-    </section>
+      {/if}
+    </ewo-settings-sections>
+  {/if}
 
-    <section>
-      <h3 class="label">{t('settings.favorites')}</h3>
-      <Toggle bind:checked={settings.favoriteHint} label={t('settings.favoriteHint')} hint={t('settings.favoriteHintHint')} />
-      <button
-        class="btn btn-soft wide"
-        onclick={() => {
-          app.settings = false;
-          app.favorites = true;
-        }}
-      >
-        <Heart size={15} />
-        {t('settings.showFavorites')}
-        {#if settings.favorites.length}<span class="count tabular">{settings.favorites.length}</span>{/if}
-      </button>
-    </section>
-
-    <section class="about">
-      <h3 class="label">{t('settings.about')}</h3>
-      <p>{t('settings.aboutText')}</p>
-      {#if app.doc}<p class="meta tabular">{t('app.updated', { time: formatClock(app.doc.fetchedAt) })}</p>{/if}
-      {#if finePointer}<p class="meta">{t('settings.shortcuts')}</p>{/if}
-    </section>
-
-    <!-- Bugs and ideas, to Dashboard; shows nothing until /_f.js has defined it. -->
-    <section class="feedback">
-      <ewo-feedback></ewo-feedback>
-    </section>
-  </div>
-</Sheet>
+  {#if shown && card}
+    <div slot="footer" class="footer">
+      {@render source()}
+      <span class="feedback"><ewo-feedback variant="button"></ewo-feedback></span>
+    </div>
+  {/if}
+</ewo-sheet>
 
 <style>
-  .settings {
-    padding: 0 22px 22px;
-  }
-  header {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 0 -22px;
-    padding: 6px 12px 10px 22px;
-    background: var(--panel-solid);
-  }
-  h2 {
+  .heading,
+  .settings::part(page-title) {
     font-family: var(--font-display);
     font-size: 26px;
     font-weight: 480;
     letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  /* As tall as a page's title with its line, so the sheet keeps its height from list to page. */
+  @media (max-width: 719px) {
+    .heading {
+      display: grid;
+      align-items: center;
+      min-height: 50px;
+    }
+  }
+
+  ewo-settings-sections::part(rows),
+  ewo-settings-sections::part(page) {
+    border-top: 1px solid var(--line);
+  }
+  ewo-settings-sections::part(row):focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 5px;
+    border-radius: 4px;
+  }
+  ewo-settings-sections::part(name) {
+    font-weight: 500;
+  }
+  ewo-settings-sections::part(tab) {
+    font-size: 14px;
+    font-weight: 500;
+  }
+  ewo-settings-sections::part(pane-heading) {
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--fg-3);
   }
 
   section {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 18px;
     padding: 18px 0 22px;
-    border-top: 1px solid var(--line);
-    scroll-margin-top: 56px;
   }
-  .head {
+
+  .tabs {
+    margin: -8px 0 0 -4px;
+    --ewo-reorder-pad: 7px 0;
+  }
+  .tab {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 16px;
   }
-  .reset {
-    font-size: 13px;
+  .tab .name {
+    font-size: 15px;
+    transition: color 180ms var(--ease);
+  }
+  .tab.off .name {
     color: var(--fg-3);
   }
-  .reset:hover {
-    color: var(--fg);
+
+  .keys {
+    margin: 0;
+  }
+  .keys div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 0;
+    font-size: 14px;
+  }
+  .keys div + div {
+    border-top: 1px solid var(--line);
+  }
+  .keys dd {
+    display: flex;
+    gap: 5px;
+    margin: 0;
+  }
+
+  .source {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--fg-3);
+  }
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .footer .feedback {
+    flex: none;
+  }
+  .below {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .below + .source {
+    padding: 14px 0 0;
   }
 
   .row {
@@ -168,10 +327,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-  }
-  .row :global(.seg) {
-    flex: none;
-    width: min(300px, 62%);
   }
   .stack {
     display: flex;
@@ -281,25 +436,11 @@
     color: var(--fg-3);
   }
 
-  .about p {
-    font-size: 13.5px;
-    color: var(--fg-2);
-    line-height: 1.55;
-  }
-  .about .meta {
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    color: var(--fg-3);
-  }
-
   @media (max-width: 480px) {
     .row {
       flex-direction: column;
       align-items: stretch;
       gap: 10px;
-    }
-    .row :global(.seg) {
-      width: 100%;
     }
     .field {
       width: 100%;

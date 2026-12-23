@@ -3,6 +3,7 @@
 // shared or bookmarked, and the back button closes an open dish.
 
 import type { Assortment, MenuDoc, Outlet, Section } from '../data/types';
+import { keptTabs, orderTabs, startTab, visibleTabs } from '../tabs';
 import { addDays, berlinNow, weekday, type Now } from '../time';
 import { settings } from './settings.svelte';
 import { loadCensus } from '../census';
@@ -86,7 +87,7 @@ function adopt(doc: MenuDoc) {
   if (first) {
     fromUrl();
     loadCensus();
-  } else if (app.outletId !== OVERVIEW && !doc.outlets.some((o) => o.id === app.outletId)) app.outletId = defaultOutlet(doc);
+  } else if (app.outletId !== OVERVIEW && !doc.outlets.some((o) => o.id === app.outletId)) app.outletId = defaultOutlet();
 }
 
 addEventListener('visibilitychange', () => {
@@ -118,12 +119,21 @@ export const outletSlug = (outlet: Outlet) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
+/** Every tab in this device's order: the Overview and the outlets, hidden ones included (lib/tabs.ts). */
+export const tabOrder = (): number[] => orderTabs(settings.tabOrder, [OVERVIEW, ...(app.doc?.outlets ?? []).map((o) => o.id)]);
+
+/** The tabs that weren't put away in Settings. */
+export const tabsKept = (): number[] => keptTabs(tabOrder(), settings.hiddenTabs);
+
+/** What the bar shows: the kept tabs, and the outlet on screen even if it's hidden. */
+export const tabsShown = (): number[] => visibleTabs(tabOrder(), settings.hiddenTabs, app.outletId);
+
+/** Every outlet, in this device's order. */
+export const outletsInOrder = (): Outlet[] => tabOrder().flatMap((id) => app.doc?.outlets.find((o) => o.id === id) ?? []);
+
 /** The outlet the app opens on: the one set in Settings, else the last one looked at. */
-function defaultOutlet(doc: MenuDoc): number | null {
-  const wanted = settings.startOutlet === 'last' ? settings.outlet : settings.startOutlet;
-  if (wanted === OVERVIEW) return OVERVIEW;
-  const found = doc.outlets.find((o) => o.id === wanted);
-  return (found ?? doc.outlets[0])?.id ?? null;
+export function defaultOutlet(): number | null {
+  return startTab(settings.startOutlet === 'last' ? settings.outlet : settings.startOutlet, tabOrder(), settings.hiddenTabs, OVERVIEW);
 }
 
 /** Today on a weekday; the coming Monday at the weekend. */
@@ -190,7 +200,7 @@ function fromUrl() {
   if (!doc) return;
   const [slug, date] = location.pathname.split('/').filter(Boolean);
   const fromSlug = slug === OVERVIEW_SLUG ? OVERVIEW : doc.outlets.find((o) => outletSlug(o) === slug)?.id;
-  app.outletId = fromSlug ?? defaultOutlet(doc);
+  app.outletId = fromSlug ?? defaultOutlet();
   app.date = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : defaultDate(doc);
   const dish = Number(new URLSearchParams(location.search).get('dish'));
   app.dishId = dish > 0 ? dish : null;

@@ -1,17 +1,21 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { t } from '../lib/i18n/index.svelte';
-  import { app, OVERVIEW, setOutlet, shortName } from '../lib/state/app.svelte';
+  import { app, outletsInOrder, OVERVIEW, setOutlet, shortName, tabsShown } from '../lib/state/app.svelte';
 
   // The outlet switch, built like Clinch's view nav: a framed pill bar whose labels scroll inside
   // the frame on narrow screens.
 
-  /** The Overview first, then every outlet. */
-  const items = $derived([
-    { id: OVERVIEW, label: t('overview.tab'), title: t('overview.label') },
-    ...(app.doc?.outlets ?? []).map((o) => ({ id: o.id, label: shortName(o.name), title: o.name })),
-  ]);
-  let tabs: HTMLButtonElement[] = $state([]);
+  /** The Overview and the outlets, the ones kept in Settings and in the order set there. */
+  const items = $derived.by(() => {
+    const outlets = outletsInOrder();
+    return tabsShown().map((id) => {
+      const outlet = outlets.find((o) => o.id === id);
+      return outlet ? { id, label: shortName(outlet.name), title: outlet.name } : { id: OVERVIEW, label: t('overview.tab'), title: t('overview.label') };
+    });
+  });
+  /** By outlet id, not place: the places change with the order. */
+  let tabs: Record<number, HTMLButtonElement | null> = $state({});
   let scroller: HTMLDivElement;
   let pill = $state({ x: 0, w: 0 });
   /** Transitions switch on a frame after the first placement, so the pill doesn't grow in from nothing. */
@@ -37,7 +41,7 @@
   });
 
   function measure() {
-    const tab = tabs[items.findIndex((o) => o.id === app.outletId)];
+    const tab = app.outletId == null ? null : tabs[app.outletId];
     if (!tab) return;
     pill = { x: tab.offsetLeft, w: tab.offsetWidth };
     updateEdges();
@@ -50,7 +54,7 @@
    * the palette, the number keys) with the pill off the edge of a phone.
    */
   function reveal() {
-    const tab = tabs[items.findIndex((o) => o.id === app.outletId)];
+    const tab = app.outletId == null ? null : tabs[app.outletId];
     if (!tab) return;
     const left = tab.offsetLeft;
     const right = left + tab.offsetWidth;
@@ -61,7 +65,7 @@
   $effect(() => {
     const observer = new ResizeObserver(() => measure());
     observer.observe(scroller);
-    for (const tab of tabs) if (tab) observer.observe(tab);
+    for (const tab of Object.values(tabs)) if (tab) observer.observe(tab);
     scroller.addEventListener('scroll', updateEdges, { passive: true });
     return () => {
       observer.disconnect();
@@ -71,8 +75,7 @@
 
   $effect(() => {
     void app.outletId;
-    void items.length;
-    void items[0].label;
+    void items.map((o) => `${o.id} ${o.label}`).join();
     void document.fonts?.ready.then(measure);
     // measure() reads the state it writes; only the selection should re-run this.
     untrack(() => {
@@ -87,7 +90,7 @@
     const index = items.findIndex((o) => o.id === app.outletId);
     const next = items[(index + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length];
     setOutlet(next.id);
-    tabs[items.indexOf(next)]?.focus();
+    tabs[next.id]?.focus();
   }
 </script>
 
@@ -108,9 +111,9 @@
     {onkeydown}
   >
     <span class="pill" class:ready style:--x="{pill.x}px" style:--w="{pill.w}px" aria-hidden="true"></span>
-    {#each items as item, i (item.id)}
+    {#each items as item (item.id)}
       <button
-        bind:this={tabs[i]}
+        bind:this={tabs[item.id]}
         class="tab"
         role="tab"
         aria-selected={item.id === app.outletId}
