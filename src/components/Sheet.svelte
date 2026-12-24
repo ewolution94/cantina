@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
 
   // A native <dialog>: focus trap, Escape and the top layer for free. A bottom sheet on phones
   // (drag the handle down to dismiss), a centred card from 720px up.
@@ -39,6 +39,8 @@
       // Tab still reaches the button first.
       dialog.focus({ preventScroll: true });
       document.documentElement.classList.add('sheet-open');
+    } else if (open && untrack(() => closing)) {
+      closing = false; // opened again on its way out
     } else if (!open && dialog.open) {
       if (reduced()) return finish();
       closing = true;
@@ -69,7 +71,8 @@
     closing = false;
     drag = 0;
     if (dialog.open) dialog.close();
-    document.documentElement.classList.remove('sheet-open');
+    // A dish found in the search or among the favourites has opened its own sheet by now.
+    if (!document.querySelector('dialog.sheet[open]')) document.documentElement.classList.remove('sheet-open');
   }
 
   function onanimationend(event: AnimationEvent) {

@@ -7,6 +7,12 @@
   },
   "notices": [
     {
+      "note": "The menu comes back by itself after a dropped connection, without a tap on Try again.",
+      "title": { "en": "The menu loads by itself", "de": "Das Menü kommt von selbst" },
+      "body": { "de": "War die Verbindung weg oder Kochwerk nicht zu erreichen, versucht Cantina es von selbst wieder." },
+      "href": "/"
+    },
+    {
       "note": "Cantina moves on to today's menu by itself, instead of staying on last Friday's.",
       "title": { "en": "Always today's menu", "de": "Immer das Menü von heute" },
       "body": { "de": "Öffnest du Cantina am Montag, springt der Speiseplan von selbst auf heute, statt beim Freitag zu bleiben." },

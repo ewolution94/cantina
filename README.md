@@ -37,7 +37,7 @@ Keyboard: `←`/`→` change the day, `0` opens the Overview, `1`–`5` pick an 
 webspeiseplan.de is a jQuery app talking to `/index.php?token=…&model=…`. That endpoint sends no CORS headers, and it answers with an empty body unless the request carries the site's own Referer. So the browser can't use it directly. The server makes those calls and turns them into one compact document. The raw menu model alone is about 2.3 MB.
 
 - **The token** comes from webspeiseplan's own public bundle (`PROXY_TOKEN` in `index.js`). If a request ever comes back empty, the server reads the current token out of that bundle again and retries, so a rotated token fixes itself.
-- **Caching is stale-while-revalidate.** A menu older than 15 minutes is still served at once and refreshed behind it. After midnight the server waits for a fresh copy instead, because the week window moves. The last good document is written to `CANTINA_CACHE`, so a restart or a Kochwerk outage never shows an empty page.
+- **Caching is stale-while-revalidate.** A menu older than 15 minutes is still served at once and refreshed behind it. After midnight the server waits for a fresh copy instead, because the week window moves, but for 8 seconds at most. While Kochwerk is down it's asked once a minute, and an answer without a single outlet never replaces a menu. The last good document is written to `CANTINA_CACHE`, so a restart or a Kochwerk outage never shows an empty page.
 - **The photo proxy** (`/img/KMSLiveRessources/…`) only fetches image paths from `kochwerk.konkaapps.de`. It exists because the halftone canvas has to read pixels, which needs same-origin images.
 - **Visit counts** go to [Census](https://github.com/ewolution94/census), the self-hosted counter on the NAS: no cookies, nothing stored on the device. `server/census.mjs` forwards `/_e.js` and `/_e` to it over the shared Docker network, adding only `X-Site: cantina`. The client loads the beacon once the first route is settled, so the `/` → `/<outlet>` redirect isn't counted twice. Every path change counts as a page view (`/elbe`, `/elbe/2026-10-02`, `/overview`); `?dish=` doesn't. Without `CANTINA_CENSUS` (local runs) the forwarder answers with an empty beacon and counts nothing.
 
@@ -74,6 +74,7 @@ npm run dev          # http://localhost:5200, with the API mounted in Vite
 npm run check        # svelte-check / TypeScript
 npm test             # unit tests: normalizer + opening hours (Node 24+)
 npm run build && npm start   # production server on :8080 (or --port 5201)
+node ../folio/e2e/run.mjs cantina   # Folio's shared browser checks and tests/e2e/app.mjs, on a made-up menu (local only)
 ```
 
 ## Deploy (NAS)
@@ -106,6 +107,7 @@ server/server.mjs         static files + API + security headers, no dependencies
 server/census.mjs         forwards /_e.js and /_e to Census (visit counts)
 src/lib/state/            app state + URL, settings (filters, favourites, tabs, start outlet), theme, toasts
 src/lib/tabs.ts           the bar's order and hidden tabs (no Svelte; tested)
+src/lib/data/saved.ts     is the menu saved on the device whole? (no Svelte)
 src/lib/day.ts            the day on screen: following today, or picked (no Svelte; tested)
 src/lib/data/             document types, labels (allergens, diets), the filter, dish occurrences
 src/components/           UI; Favorites, Palette and DishSheet are sheets (Sheet.svelte), Settings is Folio's <ewo-sheet>

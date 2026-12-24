@@ -39,6 +39,13 @@ export function addDays(iso: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** A day there is: "2026-02-31" and "2026-13-45" are none. */
+export function isDay(iso: unknown): iso is string {
+  if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const d = noon(iso);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;
+}
+
 /** ISO 8601 week number ("KW 40"). */
 export function isoWeek(iso: string): number {
   const d = noon(iso);

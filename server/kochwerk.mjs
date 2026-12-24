@@ -8,7 +8,7 @@
 //
 // No dependencies. Shared by the production server and the Vite dev server.
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
@@ -485,6 +485,10 @@ export function createMenuSource(options = {}) {
   // Above the slowest refresh that still works: the models (25 s, in parallel), then on a rotated
   // token the menu page (15 s) and each of its scripts in turn (20 s each), then the models again.
   const refreshDeadline = options.refreshDeadline ?? 5 * 60_000;
+  // On a new day the reader waits for the fresh menu, but not longer than this: the last one reaches
+  // days ahead. And while webspeiseplan is down, it's asked once per pause, not by every reader.
+  const patience = options.patience ?? 8_000;
+  const pause = options.pause ?? 60_000;
   let token = options.token || DEFAULT_TOKEN;
 
   /** { doc, json, gzip, br, etag, fetchedAt } */
@@ -492,7 +496,8 @@ export function createMenuSource(options = {}) {
   let inflight = null;
   let inflightSince = 0;
   let lastError = null;
-  let loadedFromDisk = false;
+  let lastFailure = 0;
+  let disk = null;
 
   /** A GET's body as text, the whole request on our clock (server/deadline.mjs). */
   function getText(url, timeoutMs, headers) {
@@ -589,11 +594,17 @@ export function createMenuSource(options = {}) {
     // Every request in read() has its own deadline. This one is for the refresh as a whole: it
     // holds `inflight`, and on a new day every reader of the menu waits on it.
     const raw = await withDeadline(refreshDeadline, () => read());
-    current = pack(normalize(raw), new Date().toISOString());
+    const doc = normalize(raw);
+    if (!doc.outlets.length && current?.doc.outlets.length) throw new UpstreamError('outlet: none at all');
+    current = pack(doc, new Date().toISOString());
     lastError = null;
     if (cacheFile) {
       await mkdir(path.dirname(cacheFile), { recursive: true }).catch(() => {});
-      await writeFile(cacheFile, JSON.stringify({ revision: REVISION, doc: current.doc, fetchedAt: current.fetchedAt })).catch((err) => console.warn('[cantina] could not write cache:', err.message));
+      // Beside it first, then in its place: a stop halfway leaves the last good one.
+      const next = `${cacheFile}.next`;
+      await writeFile(next, JSON.stringify({ revision: REVISION, doc: current.doc, fetchedAt: current.fetchedAt }))
+        .then(() => rename(next, cacheFile))
+        .catch((err) => console.warn('[cantina] could not write cache:', err.message));
     }
     return current;
   }
@@ -604,6 +615,7 @@ export function createMenuSource(options = {}) {
       inflight = refresh()
         .catch((err) => {
           lastError = err;
+          lastFailure = Date.now();
           console.warn('[cantina] upstream refresh failed:', err.message);
           throw err;
         })
@@ -613,7 +625,6 @@ export function createMenuSource(options = {}) {
   }
 
   async function loadFromDisk() {
-    loadedFromDisk = true;
     if (!cacheFile) return;
     try {
       const saved = JSON.parse(await readFile(cacheFile, 'utf8'));
@@ -623,14 +634,19 @@ export function createMenuSource(options = {}) {
 
   /** Stale-while-revalidate: a stale menu is served at once and refreshed behind it. */
   async function get() {
-    if (!current && !loadedFromDisk) await loadFromDisk();
+    // Everyone who asks right after a start waits for the same read.
+    if (!current) await (disk ??= loadFromDisk());
     const age = current ? Date.now() - Date.parse(current.fetchedAt) : Infinity;
     // A document from before today's date (cached overnight) has the wrong week window; wait for a fresh one.
     const stale = !current || age > ttl || current.doc.today !== berlinDate();
     if (!current) return refreshOnce();
-    if (stale) {
+    if (stale && (inflight || Date.now() - lastFailure > pause)) {
       const pending = refreshOnce().catch(() => current);
-      if (current.doc.today !== berlinDate()) return pending;
+      if (current.doc.today !== berlinDate()) {
+        let timer;
+        const enough = new Promise((resolve) => (timer = setTimeout(() => resolve(current), patience)));
+        return Promise.race([pending, enough]).finally(() => clearTimeout(timer));
+      }
     }
     return current;
   }

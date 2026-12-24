@@ -5,7 +5,8 @@
 import type { Assortment, MenuDoc, Outlet, Section } from '../data/types';
 import { dayToShow, moveDay } from '../day';
 import { keptTabs, orderTabs, startTab, visibleTabs } from '../tabs';
-import { addDays, berlinNow, weekday, type Now } from '../time';
+import { savedMenu } from '../data/saved';
+import { addDays, berlinNow, isDay, weekday, type Now } from '../time';
 import { settings } from './settings.svelte';
 import { loadCensus } from '../census';
 
@@ -21,6 +22,8 @@ const OVERVIEW_SLUG = 'overview';
 export const isOverview = () => app.outletId === OVERVIEW;
 /** Refetch when the tab comes back after this long. */
 const REFRESH_AFTER = 10 * 60_000;
+/** A request that hasn't answered by now is given up, so the next one gets its turn. */
+const GIVE_UP = 30_000;
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -46,8 +49,7 @@ export const app = $state({
 
 function readCache(): MenuDoc | null {
   try {
-    const doc = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
-    return doc?.version === 1 ? doc : null;
+    return savedMenu(JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null'));
   } catch {
     return null;
   }
@@ -67,20 +69,33 @@ export function load(): Promise<void> {
       const cached = readCache();
       if (cached) adopt(cached);
     }
+    const giveUp = new AbortController();
+    const timer = setTimeout(() => giveUp.abort(), GIVE_UP);
     try {
-      const res = await fetch('/api/menu', { headers: { accept: 'application/json' } });
+      const res = await fetch('/api/menu', { headers: { accept: 'application/json' }, signal: giveUp.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const doc = (await res.json()) as MenuDoc;
       adopt(doc);
+      dropLostDish();
       writeCache(doc);
       app.offline = false;
       app.loadedAt = Date.now();
     } catch {
       if (app.doc) app.offline = true;
       else app.status = 'error';
+    } finally {
+      clearTimeout(timer);
     }
   })().finally(() => (loading = null));
   return loading;
+}
+
+/** A link to a dish that has left the menu: nothing to show, so it goes from the address too. */
+function dropLostDish() {
+  if (app.dishId == null || findDish(app.dishId)) return;
+  app.dishId = null;
+  pushedDish = false;
+  toUrl();
 }
 
 function adopt(doc: MenuDoc) {
@@ -111,6 +126,9 @@ function tick() {
   app.now = berlinNow();
   // Past midnight with "today" on screen: follow the day over.
   if (app.doc && app.now.date !== previous) showDay(app.date, app.picked);
+  // No menu yet, an old one, or a new day: asked again without a tap.
+  if (document.visibilityState !== 'visible') return;
+  if (app.status === 'error' || app.offline || app.now.date !== previous || (app.loadedAt && Date.now() - app.loadedAt > 3 * REFRESH_AFTER)) void load();
 }
 setInterval(tick, 30_000);
 
@@ -209,7 +227,7 @@ function fromUrl() {
   const [slug, date] = location.pathname.split('/').filter(Boolean);
   const fromSlug = slug === OVERVIEW_SLUG ? OVERVIEW : doc.outlets.find((o) => outletSlug(o) === slug)?.id;
   app.outletId = fromSlug ?? defaultOutlet();
-  const dated = !!date && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const dated = isDay(date);
   const dish = Number(new URLSearchParams(location.search).get('dish'));
   app.dishId = dish > 0 ? dish : null;
   pushedDish = false;
@@ -244,12 +262,12 @@ export function openDish(id: number) {
 
 export function closeDish() {
   if (app.dishId == null) return;
-  if (pushedDish) {
-    history.back();
-    return;
-  }
   app.dishId = null;
-  toUrl();
+  // At once, not when the browser gets there: a second tap must not go back twice, out of the app.
+  if (pushedDish) {
+    pushedDish = false;
+    history.back();
+  } else toUrl();
 }
 
 /** Everything needed to show the open dish: where it's served, on which day, in which station. */

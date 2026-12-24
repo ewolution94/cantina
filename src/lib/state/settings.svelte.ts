@@ -51,12 +51,38 @@ const DEFAULTS: Settings = {
   favoriteHint: true,
 };
 
+const oneOf = <T>(value: unknown, options: readonly T[], otherwise: T): T => (options.includes(value as T) ? (value as T) : otherwise);
+const each = <T>(value: unknown, ok: (entry: unknown) => entry is T): T[] => (Array.isArray(value) ? [...new Set(value.filter(ok))] : []);
+const isId = (value: unknown): value is number => Number.isInteger(value);
+const isWord = (value: unknown): value is string => typeof value === 'string' && value !== '';
+
+/** What's stored, setting by setting: one that makes no sense falls back, and the others (the favourites) stay. */
+function clean(saved: any): Settings {
+  const flag = (key: keyof Settings) => (typeof saved?.[key] === 'boolean' ? saved[key] : DEFAULTS[key]) as boolean;
+  const names = Object.entries(saved?.favoriteNames ?? {}) as [string, any][];
+  return {
+    theme: oneOf(saved?.theme, ['system', 'light', 'dark'], DEFAULTS.theme),
+    language: oneOf(saved?.language, ['system', 'de', 'en'], DEFAULTS.language),
+    outlet: isId(saved?.outlet) ? saved.outlet : null,
+    startOutlet: isId(saved?.startOutlet) ? saved.startOutlet : 'last',
+    tabOrder: each(saved?.tabOrder, isId),
+    hiddenTabs: each(saved?.hiddenTabs, isId),
+    simple: flag('simple'),
+    diet: oneOf(saved?.diet, ['all', 'vegetarian', 'vegan'], DEFAULTS.diet),
+    noPork: flag('noPork'),
+    avoid: each(saved?.avoid, isWord),
+    hide: flag('hide'),
+    favorites: each(saved?.favorites, isWord),
+    favoriteNames: Object.fromEntries(names.filter(([, name]) => isWord(name?.de) && isWord(name.en))),
+    favoriteHint: flag('favoriteHint'),
+  };
+}
+
 function load(): Settings {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-    return { ...DEFAULTS, ...saved };
+    return clean(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
   } catch {
-    return { ...DEFAULTS };
+    return clean({});
   }
 }
 
@@ -77,7 +103,7 @@ $effect.root(() => {
 addEventListener('storage', (event) => {
   if (event.key !== KEY || !event.newValue) return;
   try {
-    Object.assign(settings, { ...DEFAULTS, ...JSON.parse(event.newValue) });
+    Object.assign(settings, clean(JSON.parse(event.newValue)));
   } catch {}
 });
 

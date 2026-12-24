@@ -7,6 +7,9 @@
 
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { berlinDate, createApi, createMenuSource } from '../server/kochwerk.mjs';
 
 const originalFetch = globalThis.fetch;
@@ -108,5 +111,54 @@ describe('the refresh as a whole', () => {
     t.mock.timers.tick(300 + 60_001);
     assert.equal(source.stuck, true);
     assert.equal(api.stuck(), true);
+  });
+});
+
+describe('webspeiseplan is down', () => {
+  const dir = () => mkdtempSync(path.join(tmpdir(), 'cantina-'));
+  const yesterday = (outlets = [{ id: 1, name: 'Elbe' }]) => ({ version: 1, today: '2020-01-01', outlets, days: [], menus: {}, assortments: {}, meta: {} });
+  const saved = (folder, doc) => {
+    const file = path.join(folder, 'menu.json');
+    writeFileSync(file, JSON.stringify({ revision: 4, doc, fetchedAt: '2020-01-01T10:00:00Z' }));
+    return file;
+  };
+
+  it("a new day's readers get the last menu within seconds, not after every deadline", async () => {
+    hangingFetch();
+    const source = createMenuSource({ cacheFile: saved(dir(), yesterday()), patience: 80 });
+    const { value } = await within(1_000, source.get());
+    assert.equal(value.doc.outlets.length, 1);
+  });
+
+  it('is asked again after a pause, not by every reader', async () => {
+    let calls = 0;
+    globalThis.fetch = async () => (calls++, { ok: false, status: 503, text: async () => '' });
+    const source = createMenuSource({ cacheFile: saved(dir(), yesterday()) });
+    await source.get();
+    const once = calls;
+    for (let i = 0; i < 5; i++) await source.get();
+    assert.equal(calls, once);
+  });
+
+  it('an answer without a single outlet never replaces a menu', async () => {
+    emptyFetch();
+    const file = saved(dir(), yesterday());
+    const source = createMenuSource({ cacheFile: file });
+    assert.equal((await source.get()).doc.outlets.length, 1);
+    assert.equal(JSON.parse(readFileSync(file, 'utf8')).doc.outlets.length, 1);
+  });
+});
+
+describe('right after a start', () => {
+  it('everyone who asks at once gets the saved menu, without webspeiseplan', async () => {
+    let calls = 0;
+    globalThis.fetch = async () => (calls++, { ok: false, status: 503, text: async () => '' });
+    const file = path.join(mkdtempSync(path.join(tmpdir(), 'cantina-')), 'menu.json');
+    const doc = { version: 1, today: berlinDate(), outlets: [{ id: 1, name: 'Elbe' }], days: [], menus: {}, assortments: {}, meta: {} };
+    writeFileSync(file, JSON.stringify({ revision: 4, doc, fetchedAt: new Date().toISOString() }));
+    const source = createMenuSource({ cacheFile: file });
+    const all = await Promise.all([source.get(), source.get(), source.get()]);
+    assert.ok(all.every((entry) => entry.doc.outlets.length === 1));
+    assert.equal(calls, 0);
   });
 });
