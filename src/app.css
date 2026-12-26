@@ -53,8 +53,8 @@
   --ewo-fill-3: oklch(1 0 0 / 0.1);
   --ewo-fg: oklch(0.97 0.003 270);
   --ewo-fg-2: oklch(0.77 0.01 270);
-  --ewo-fg-3: oklch(0.6 0.012 270);
-  --ewo-fg-4: oklch(0.45 0.012 270);
+  --ewo-fg-3: oklch(0.67 0.012 270);
+  --ewo-fg-4: oklch(0.6 0.012 270);
   --ewo-invert: oklch(0.97 0.003 270);
   --ewo-invert-ink: oklch(0.16 0.005 270);
   --dot: oklch(0.93 0.005 270);
@@ -123,8 +123,8 @@
     --ewo-fill-3: oklch(0.25 0.01 270 / 0.1);
     --ewo-fg: oklch(0.2 0.01 270);
     --ewo-fg-2: oklch(0.43 0.012 270);
-    --ewo-fg-3: oklch(0.56 0.012 270);
-    --ewo-fg-4: oklch(0.68 0.01 270);
+    --ewo-fg-3: oklch(0.51 0.012 270);
+    --ewo-fg-4: oklch(0.54 0.01 270);
     --ewo-invert: oklch(0.2 0.01 270);
     --ewo-invert-ink: oklch(0.98 0.003 85);
     --dot: oklch(0.22 0.01 270);
@@ -156,8 +156,8 @@
   --ewo-fill-3: oklch(0.25 0.01 270 / 0.1);
   --ewo-fg: oklch(0.2 0.01 270);
   --ewo-fg-2: oklch(0.43 0.012 270);
-  --ewo-fg-3: oklch(0.56 0.012 270);
-  --ewo-fg-4: oklch(0.68 0.01 270);
+  --ewo-fg-3: oklch(0.51 0.012 270);
+  --ewo-fg-4: oklch(0.54 0.01 270);
   --ewo-invert: oklch(0.2 0.01 270);
   --ewo-invert-ink: oklch(0.98 0.003 85);
   --dot: oklch(0.22 0.01 270);

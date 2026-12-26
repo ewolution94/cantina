@@ -81,7 +81,7 @@
     writing-mode: vertical-rl;
     rotate: 180deg;
     font-family: var(--font-mono);
-    font-size: 9.5px;
+    font-size: 10.5px;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--fg-4);
