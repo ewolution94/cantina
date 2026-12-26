@@ -48,6 +48,7 @@ export default {
       return { CANTINA_CACHE: file, CANTINA_TTL: '100000', CANTINA_ORIGIN: 'http://127.0.0.1:9' };
     },
   },
+  align: ['header .inner', 'main'],
   pages: [
     { name: 'outlet', path: '/elbe', ready: '.day-title' },
     { name: 'overview', path: '/overview', ready: '.day-title' },
